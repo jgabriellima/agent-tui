@@ -15,8 +15,6 @@ from typing import TYPE_CHECKING
 from agent_tui.protocols import AgentProvider, ModalHandler, ModalRequest, ModalResponse
 from agent_tui.state import TUIState
 
-if TYPE_CHECKING:
-    pass
 
 
 class AgentTUI:
@@ -50,15 +48,15 @@ class AgentTUI:
         submits or cancels.
         """
         response_queue: queue.Queue = queue.Queue()
-        self._state.modal_state = req
-        self._state.modal_response_queue = response_queue
+        self._state.modal_response_queue = response_queue  # set queue first
+        self._state.modal_state = req                       # then make modal visible
         if self._app:
             self._app.invalidate()
 
         resp: ModalResponse = response_queue.get()  # blocks here
 
-        self._state.modal_state = None
-        self._state.modal_response_queue = None
+        self._state.modal_state = None            # hide modal first
+        self._state.modal_response_queue = None   # then drop queue
         if self._app:
             self._app.invalidate()
 
