@@ -8,4 +8,5 @@ def get_agent_tui_home() -> Path:
 
     Reads AGENT_TUI_HOME env var, falls back to ~/.agent-tui.
     """
-    return Path(os.getenv("AGENT_TUI_HOME", str(Path.home() / ".agent-tui")))
+    env_val = os.getenv("AGENT_TUI_HOME", "").strip()
+    return Path(env_val) if env_val else Path.home() / ".agent-tui"
