@@ -100,3 +100,28 @@ def test_request_modal_cancelled():
     t.join(timeout=2)
 
     assert resp.cancelled is True
+
+
+def test_run_delegates_to_provider_run_event_loop():
+    """run() calls _prepare() then provider.run_event_loop() if available."""
+    provider = MockProvider()
+    run_called = []
+
+    def mock_run_event_loop():
+        run_called.append(True)
+
+    provider.run_event_loop = mock_run_event_loop
+
+    tui = AgentTUI(provider=provider, skin="default")
+    tui.run()
+
+    assert run_called == [True]
+    assert provider._handler is tui  # _prepare() was called
+
+
+def test_run_raises_when_no_run_event_loop():
+    """run() raises NotImplementedError when provider has no run_event_loop."""
+    provider = MockProvider()
+    tui = AgentTUI(provider=provider)
+    with pytest.raises(NotImplementedError):
+        tui.run()

@@ -81,15 +81,34 @@ class AgentTUI:
             self._app.invalidate()
 
     def run(self) -> None:
-        """Start the TUI event loop. Blocks until the user exits."""
+        """Start the TUI event loop. Blocks until the user exits.
+
+        Phase 1: delegates event loop to provider.run_event_loop().
+        Phase 2: AgentTUI will own the full prompt_toolkit app, running
+                 _spinner_loop() and _process_loop() as background threads.
+        """
         self._prepare()
         self._run_event_loop()
 
     def _run_event_loop(self) -> None:
-        """Build the prompt_toolkit Application and run it.
+        """Run the TUI event loop.
 
-        Populated in Task 8 (TUI layout extraction).
+        Phase 1: delegates to provider.run_event_loop() when available.
+        Phase 2 (future): AgentTUI will own the full prompt_toolkit app.
         """
-        raise NotImplementedError(
-            "TUI layout not yet extracted — see Task 8 of the implementation plan"
-        )
+        if hasattr(self._provider, "run_event_loop"):
+            self._provider.run_event_loop()
+        else:
+            raise NotImplementedError(
+                "Provider must implement run_event_loop(). "
+                "In Phase 2, AgentTUI will own this directly."
+            )
+
+    def _spinner_loop(self) -> None:
+        """Spinner animation thread — implemented in Phase 2."""
+
+    def _process_loop(self) -> None:
+        """Input processing thread — calls provider.stream_chat() in Phase 2."""
+
+    def _on_chunk(self, chunk) -> None:
+        """Handle a StreamChunk from provider.stream_chat() — Phase 2."""
