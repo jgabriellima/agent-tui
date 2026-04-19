@@ -10,7 +10,7 @@ import subprocess
 import threading
 import time
 from pathlib import Path
-from agent_tui.utils.paths import get_agent_tui_home as get_hermes_home
+from agent_tui.utils.paths import get_agent_tui_home
 from typing import Dict, List, Optional
 
 from rich.console import Console
@@ -103,9 +103,10 @@ def get_available_skills() -> Dict[str, List[str]]:
     user's ``skills.disabled`` config list.
     """
     try:
-        from tools.skills_tool import _find_all_skills
+        # Optional: provided by the host application (e.g. hermes-agent)
+        from tools.skills_tool import _find_all_skills  # type: ignore[import]
         all_skills = _find_all_skills()  # already filtered
-    except Exception:
+    except ImportError:
         return {}
 
     skills_by_category: Dict[str, List[str]] = {}
@@ -130,9 +131,9 @@ def check_for_updates() -> Optional[int]:
     ``~/.hermes/.update_check``).  Returns the number of commits behind,
     or ``None`` if the check fails or isn't applicable.
     """
-    hermes_home = get_hermes_home()
-    repo_dir = hermes_home / "hermes-agent"
-    cache_file = hermes_home / ".update_check"
+    agent_tui_home = get_agent_tui_home()
+    repo_dir = agent_tui_home / "hermes-agent"  # hermes-agent specific update check
+    cache_file = agent_tui_home / ".update_check"
 
     # Must be a git repo — fall back to project root for dev installs
     if not (repo_dir / ".git").exists():
@@ -185,8 +186,8 @@ def check_for_updates() -> Optional[int]:
 
 def _resolve_repo_dir() -> Optional[Path]:
     """Return the active Hermes git checkout, or None if this isn't a git install."""
-    hermes_home = get_hermes_home()
-    repo_dir = hermes_home / "hermes-agent"
+    agent_tui_home = get_agent_tui_home()
+    repo_dir = agent_tui_home / "hermes-agent"  # hermes-agent specific update check
     if not (repo_dir / ".git").exists():
         repo_dir = Path(__file__).parent.parent.resolve()
     return repo_dir if (repo_dir / ".git").exists() else None
@@ -330,27 +331,37 @@ def build_welcome_banner(console: Console, model: str, cwd: str,
         get_toolset_for_tool: Callable to map tool name -> toolset name.
         context_length: Model's context window size in tokens.
     """
-    from model_tools import check_tool_availability, TOOLSET_REQUIREMENTS
-    if get_toolset_for_tool is None:
-        from model_tools import get_toolset_for_tool
-
     tools = tools or []
     enabled_toolsets = enabled_toolsets or []
 
-    _, unavailable_toolsets = check_tool_availability(quiet=True)
-    disabled_tools = set()
-    # Tools whose toolset has a check_fn are lazy-initialized (e.g. honcho,
-    # homeassistant) — they show as unavailable at banner time because the
-    # check hasn't run yet, but they aren't misconfigured.
-    lazy_tools = set()
-    for item in unavailable_toolsets:
-        toolset_name = item.get("name", "")
-        ts_req = TOOLSET_REQUIREMENTS.get(toolset_name, {})
-        tools_in_ts = item.get("tools", [])
-        if ts_req.get("check_fn"):
-            lazy_tools.update(tools_in_ts)
-        else:
-            disabled_tools.update(tools_in_ts)
+    # Optional: provided by the host application (e.g. hermes-agent)
+    unavailable_toolsets: list = []
+    disabled_tools: set = set()
+    lazy_tools: set = set()
+    try:
+        from model_tools import check_tool_availability, TOOLSET_REQUIREMENTS  # type: ignore[import]
+        _, unavailable_toolsets = check_tool_availability(quiet=True)
+        for item in unavailable_toolsets:
+            toolset_name = item.get("name", "")
+            ts_req = TOOLSET_REQUIREMENTS.get(toolset_name, {})
+            tools_in_ts = item.get("tools", [])
+            # Tools whose toolset has a check_fn are lazy-initialized (e.g. honcho,
+            # homeassistant) — they show as unavailable at banner time because the
+            # check hasn't run yet, but they aren't misconfigured.
+            if ts_req.get("check_fn"):
+                lazy_tools.update(tools_in_ts)
+            else:
+                disabled_tools.update(tools_in_ts)
+    except ImportError:
+        pass
+
+    if get_toolset_for_tool is None:
+        try:
+            # Optional: provided by the host application (e.g. hermes-agent)
+            from model_tools import get_toolset_for_tool as _gtft  # type: ignore[import]
+            get_toolset_for_tool = _gtft
+        except ImportError:
+            get_toolset_for_tool = lambda _: None  # noqa: E731
 
     layout_table = Table.grid(padding=(0, 2))
     layout_table.add_column("left", justify="center")
@@ -443,10 +454,11 @@ def build_welcome_banner(console: Console, model: str, cwd: str,
         right_lines.append(f"[dim {dim}](and {remaining_toolsets} more toolsets...)[/]")
 
     # MCP Servers section (only if configured)
+    # Optional: provided by the host application (e.g. hermes-agent)
     try:
-        from tools.mcp_tool import get_mcp_status
+        from tools.mcp_tool import get_mcp_status  # type: ignore[import]
         mcp_status = get_mcp_status()
-    except Exception:
+    except ImportError:
         mcp_status = []
 
     if mcp_status:

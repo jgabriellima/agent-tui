@@ -93,14 +93,16 @@ class AgentTUI:
     def _run_event_loop(self) -> None:
         """Run the TUI event loop.
 
-        Phase 1: delegates to provider.run_event_loop() when available.
-        Phase 2 (future): AgentTUI will own the full prompt_toolkit app.
+        Phase 1: delegates to provider.run_event_loop(), which is a formal
+        requirement of the AgentProvider Protocol. In Phase 2 (future),
+        AgentTUI will own the full prompt_toolkit app directly and
+        run_event_loop() will be removed from the Protocol.
         """
         if hasattr(self._provider, "run_event_loop"):
             self._provider.run_event_loop()
         else:
             raise NotImplementedError(
-                "Provider must implement run_event_loop(). "
+                "Provider must implement run_event_loop() (required by AgentProvider Protocol). "
                 "In Phase 2, AgentTUI will own this directly."
             )
 
