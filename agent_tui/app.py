@@ -12,7 +12,7 @@ import queue
 import threading
 from typing import TYPE_CHECKING
 
-from agent_tui.protocols import AgentProvider, ModalHandler, ModalRequest, ModalResponse
+from agent_tui.protocols import AgentProvider, ModalHandler, ModalRequest, ModalResponse, StreamChunk
 from agent_tui.state import TUIState
 
 
@@ -110,5 +110,5 @@ class AgentTUI:
     def _process_loop(self) -> None:
         """Input processing thread — calls provider.stream_chat() in Phase 2."""
 
-    def _on_chunk(self, chunk) -> None:
+    def _on_chunk(self, chunk: "StreamChunk") -> None:
         """Handle a StreamChunk from provider.stream_chat() — Phase 2."""
