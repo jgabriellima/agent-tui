@@ -61,6 +61,65 @@ def _skin_branding(key: str, fallback: str) -> str:
 
 
 # =========================================================================
+# Standalone banner (no hermes-agent dependencies)
+# =========================================================================
+
+def build_simple_banner(console: Console, skin=None) -> None:
+    """Print a compact, skin-aware welcome banner for the standalone TUI.
+
+    Does not require any hermes-agent internals — safe to call from
+    AgentTUI._run_standalone_tui().
+    """
+    from agent_tui import __version__ as _VER
+
+    def _c(key, fallback):
+        try:
+            return skin.get_color(key, fallback) if skin else fallback
+        except Exception:
+            return fallback
+
+    def _b(key, fallback):
+        try:
+            return skin.get_branding(key, fallback) if skin else fallback
+        except Exception:
+            return fallback
+
+    border = _c("banner_border", "#CD7F32")
+    title_color = _c("banner_title", "#FFD700")
+    text_color = _c("banner_text", "#FFF8DC")
+    dim_color = _c("banner_dim", "#B8860B")
+    agent_name = _b("agent_name", "Agent")
+    welcome = _b("welcome", f"Welcome to {agent_name}! Type your message or Ctrl-D to exit.")
+
+    width = min(shutil.get_terminal_size((80, 24)).columns - 2, 78)
+
+    # Top border
+    console.print(f"[{border}]╭{'─' * (width - 2)}╮[/]")
+
+    # Title line
+    title_str = f"  {agent_name}  ·  agent-tui v{_VER}"
+    padding = max(0, width - 2 - len(title_str))
+    console.print(f"[{border}]│[/][bold {title_color}]{title_str}[/][{dim_color}]{' ' * padding}[/][{border}]│[/]")
+
+    # Separator
+    console.print(f"[{border}]├{'─' * (width - 2)}┤[/]")
+
+    # Welcome text
+    welcome_pad = max(0, width - 2 - len(welcome) - 2)
+    console.print(f"[{border}]│[/] [{text_color}]{welcome}[/]{' ' * welcome_pad}[{border}]│[/]")
+
+    # Hint line
+    hints = "  modal · approve · clarify · !<cmd> · Ctrl-C interrupt · Ctrl-D quit"
+    hints = hints[:width - 4]
+    hint_pad = max(0, width - 2 - len(hints) - 2)
+    console.print(f"[{border}]│[/] [{dim_color}]{hints}[/]{' ' * hint_pad}[{border}]│[/]")
+
+    # Bottom border
+    console.print(f"[{border}]╰{'─' * (width - 2)}╯[/]")
+    console.print()
+
+
+# =========================================================================
 # ASCII Art & Branding
 # =========================================================================
 

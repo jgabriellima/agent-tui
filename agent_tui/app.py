@@ -576,20 +576,10 @@ class AgentTUI:
 
         # ── Banner ─────────────────────────────────────────────────────
         try:
-            terminal_lines = shutil.get_terminal_size().lines
-            if terminal_lines > 2:
-                print("\n" * (terminal_lines - 1), end="", flush=True)
+            from agent_tui.utils.banner import build_simple_banner
+            build_simple_banner(console, skin=skin)
         except Exception:
-            pass
-
-        try:
-            from agent_tui.utils.banner import build_welcome_banner
-            banner = build_welcome_banner(skin=skin)
-            if banner:
-                console.print(banner)
-        except Exception:
-            welcome = agent_name + " ready. Type your message or Ctrl-D to exit."
-            console.print(f"[bold]{welcome}[/]")
+            console.print(f"[bold]{agent_name}[/] ready. Ctrl-D to exit.")
 
         # ── Run ────────────────────────────────────────────────────────
         try:
