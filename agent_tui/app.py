@@ -552,6 +552,9 @@ class AgentTUI:
         )
         self._app = app
 
+        # Store active skin for _run_turn to use when rendering user messages
+        self._active_skin = skin
+
         # ── Spinner animation thread ───────────────────────────────────
         def _spinner_loop():
             while not state.should_exit:
@@ -599,7 +602,43 @@ class AgentTUI:
         tool_emojis: dict,
     ) -> None:
         """Call provider.stream_chat() in a background thread and render chunks."""
+        import shutil
         from rich.markup import escape as _esc
+
+        skin = getattr(self, "_active_skin", None)
+
+        def _c(key, fallback):
+            try:
+                return skin.get_color(key, fallback) if skin else fallback
+            except Exception:
+                return fallback
+
+        def _b(key, fallback):
+            try:
+                return skin.get_branding(key, fallback) if skin else fallback
+            except Exception:
+                return fallback
+
+        accent = _c("ui_accent", "#CD7F32")
+        border = _c("banner_border", "#CD7F32")
+        title_color = _c("banner_title", "#FFD700")
+        text_color = _c("banner_text", "#FFF8DC")
+        dim_color = _c("banner_dim", "#888888")
+        response_label = _b("response_label", " Agent ").strip()
+        cols = shutil.get_terminal_size((80, 24)).columns
+
+        # ── User message header ────────────────────────────────────────
+        sep = "─" * min(cols - 1, 78)
+        console.print(f"\n[{accent}]{sep}[/]")
+        console.print(f"[bold {accent}]●[/] [bold {text_color}]{_esc(text)}[/]\n")
+
+        # ── Agent response header ──────────────────────────────────────
+        label_str = f" {response_label} "
+        side = max(0, (min(cols - 1, 78) - len(label_str))) // 2
+        console.print(
+            f"[{border}]{'─' * side}[/][bold {title_color}]{label_str}[/][{border}]{'─' * side}[/]\n"
+        )
+
         try:
             for chunk in self._provider.stream_chat(text):
                 if self._state.should_exit:
@@ -609,32 +648,36 @@ class AgentTUI:
                     print(chunk.content, end="", flush=True)
 
                 elif chunk.type == "reasoning":
-                    console.print(f"[dim italic]{_esc(chunk.content)}[/]")
+                    console.print(f"[{dim_color} italic]  ⟨ {_esc(chunk.content.strip())} ⟩[/]")
 
                 elif chunk.type == "tool_start":
                     emoji = tool_emojis.get(chunk.tool_name, "⚙")
                     args_str = str(chunk.tool_input) if chunk.tool_input else ""
-                    if len(args_str) > 120:
-                        args_str = args_str[:117] + "…"
+                    if len(args_str) > 100:
+                        args_str = args_str[:97] + "…"
                     console.print(
-                        f"[dim]{tool_prefix}[/] {emoji} [bold]{_esc(chunk.tool_name)}[/]"
-                        + (f"  [dim]{_esc(args_str)}[/]" if args_str else "")
+                        f"[{dim_color}]{tool_prefix}[/] [{accent}]{emoji} {_esc(chunk.tool_name)}[/]"
+                        + (f"  [{dim_color}]{_esc(args_str)}[/]" if args_str else "")
                     )
 
                 elif chunk.type == "tool_result":
                     result_str = str(chunk.tool_result) if chunk.tool_result is not None else ""
-                    if result_str:
-                        for line in result_str.splitlines()[:8]:  # first 8 lines
-                            console.print(f"[dim]  {_esc(line)}[/]")
+                    lines = result_str.splitlines()
+                    shown = lines[:10]
+                    for line in shown:
+                        console.print(f"  [{dim_color}]{_esc(line)}[/]")
+                    if len(lines) > 10:
+                        console.print(f"  [{dim_color}]… ({len(lines) - 10} more lines)[/]")
 
                 elif chunk.type == "tool_end":
-                    pass  # tool_result already shown
+                    console.print()
 
                 elif chunk.type == "error":
-                    console.print(f"[red bold]{_esc(chunk.content)}[/]")
+                    error_color = _c("ui_error", "#ef5350")
+                    console.print(f"[{error_color} bold]{_esc(chunk.content)}[/]")
 
                 elif chunk.type == "done":
-                    print()  # trailing newline after the turn
+                    print()
                     break
 
                 app.invalidate()
