@@ -119,9 +119,12 @@ def test_run_delegates_to_provider_run_event_loop():
     assert provider._handler is tui  # _prepare() was called
 
 
-def test_run_raises_when_no_run_event_loop():
-    """run() raises NotImplementedError when provider has no run_event_loop."""
+def test_provider_without_run_event_loop_satisfies_protocol():
+    """A provider with only 4 core methods satisfies AgentProvider (run_event_loop removed from Protocol)."""
     provider = MockProvider()
-    tui = AgentTUI(provider=provider)
-    with pytest.raises(NotImplementedError):
-        tui.run()
+    assert isinstance(provider, AgentProvider)
+
+
+def test_mock_provider_is_agent_provider():
+    """MockProvider (4 methods) passes isinstance check."""
+    assert isinstance(MockProvider(), AgentProvider)

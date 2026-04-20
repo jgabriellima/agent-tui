@@ -75,11 +75,3 @@ class AgentProvider(Protocol):
         """Signal the agent to stop the current turn."""
         ...
 
-    def run_event_loop(self) -> None:
-        """Drive the TUI event loop (Phase 1).
-
-        In Phase 1, the provider owns the event loop (e.g., by calling
-        HermesCLI.run()). In Phase 2, this method will be removed from
-        the Protocol once AgentTUI owns the event loop directly.
-        """
-        ...
