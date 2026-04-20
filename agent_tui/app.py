@@ -673,18 +673,44 @@ class AgentTUI:
         )
         _pt_print(_PT_ANSI(""))  # blank line
 
+        # Text chunks are buffered and flushed line-by-line.
+        # print_formatted_text(end="") breaks inside patch_stdout because
+        # prompt_toolkit redraws the prompt after each call, wiping partial lines.
+        _text_buf: list[str] = []
+
+        def _flush_text() -> None:
+            if not _text_buf:
+                return
+            combined = "".join(_text_buf)
+            _text_buf.clear()
+            if not combined:
+                return
+            # Split on newlines so each segment becomes its own patched print call.
+            segments = combined.split("\n")
+            for i, seg in enumerate(segments):
+                is_last = i == len(segments) - 1
+                if seg:
+                    _pt_print(_PT_ANSI(seg))
+                elif not is_last:
+                    _pt_print(_PT_ANSI(""))
+
         try:
             for chunk in self._provider.stream_chat(text):
                 if self._state.should_exit:
                     break
 
                 if chunk.type == "text":
-                    _pt_print(_PT_ANSI(chunk.content), end="")
+                    _text_buf.append(chunk.content)
+                    # Eagerly flush when a complete line is ready.
+                    if "\n" in chunk.content:
+                        _flush_text()
 
                 elif chunk.type == "reasoning":
+                    _flush_text()
                     console.print(f"[{dim_color} italic]  ⟨ {_esc(chunk.content.strip())} ⟩[/]")
 
                 elif chunk.type == "tool_start":
+                    _flush_text()
                     emoji = tool_emojis.get(chunk.tool_name, "⚙")
                     args_str = str(chunk.tool_input) if chunk.tool_input else ""
                     if len(args_str) > 100:
@@ -707,10 +733,12 @@ class AgentTUI:
                     console.print()
 
                 elif chunk.type == "error":
+                    _flush_text()
                     error_color = _c("ui_error", "#ef5350")
                     console.print(f"[{error_color} bold]{_esc(chunk.content)}[/]")
 
                 elif chunk.type == "done":
+                    _flush_text()
                     _pt_print(_PT_ANSI(""))
                     break
 
