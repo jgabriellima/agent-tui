@@ -163,8 +163,33 @@ class AgentTUI:
 
         spinner_idx = [0]
 
-        # ── Rich console for output above the input bar ────────────────
-        console = Console(highlight=False)
+        # ── Console that works correctly inside patch_stdout ───────────
+        # Rich Console writes to a StringIO buffer (force_terminal=True so
+        # it emits ANSI codes), then each line is routed through prompt_toolkit's
+        # print_formatted_text(ANSI(...)) — the same pattern as HermesCLI's
+        # ChatConsole. A plain Console writing to sys.stdout races with the
+        # prompt_toolkit renderer and leaks raw escape sequences.
+        from prompt_toolkit import print_formatted_text as _pt_print
+        from prompt_toolkit.formatted_text import ANSI as _PT_ANSI
+
+        class _PatchConsole:
+            def print(self, *args, **kwargs):
+                import io as _io
+                import shutil as _shutil
+                buf = _io.StringIO()
+                inner = Console(
+                    file=buf,
+                    force_terminal=True,
+                    color_system="truecolor",
+                    highlight=False,
+                    width=_shutil.get_terminal_size((80, 24)).columns,
+                )
+                inner.print(*args, **kwargs)
+                rendered = buf.getvalue()
+                for line in rendered.rstrip("\n").split("\n"):
+                    _pt_print(_PT_ANSI(line))
+
+        console = _PatchConsole()
 
         # ── Prompt (dynamic — reflects modal / agent state) ────────────
         def get_prompt():
@@ -577,12 +602,13 @@ class AgentTUI:
 
         threading.Thread(target=_info_loop, daemon=True).start()
 
-        # ── Banner ─────────────────────────────────────────────────────
+        # ── Banner (printed before patch_stdout — uses plain rich Console) ──
+        _banner_console = Console(highlight=False)
         try:
             from agent_tui.utils.banner import build_simple_banner
-            build_simple_banner(console, skin=skin)
+            build_simple_banner(_banner_console, skin=skin)
         except Exception:
-            console.print(f"[bold]{agent_name}[/] ready. Ctrl-D to exit.")
+            _banner_console.print(f"[bold]{agent_name}[/] ready. Ctrl-D to exit.")
 
         # ── Run ────────────────────────────────────────────────────────
         try:
@@ -601,8 +627,14 @@ class AgentTUI:
         tool_prefix: str,
         tool_emojis: dict,
     ) -> None:
-        """Call provider.stream_chat() in a background thread and render chunks."""
+        """Call provider.stream_chat() in a background thread and render chunks.
+
+        All output goes through prompt_toolkit's print_formatted_text(ANSI(...))
+        so it is safe inside the patch_stdout context.
+        """
         import shutil
+        from prompt_toolkit import print_formatted_text as _pt_print
+        from prompt_toolkit.formatted_text import ANSI as _PT_ANSI
         from rich.markup import escape as _esc
 
         skin = getattr(self, "_active_skin", None)
@@ -630,14 +662,16 @@ class AgentTUI:
         # ── User message header ────────────────────────────────────────
         sep = "─" * min(cols - 1, 78)
         console.print(f"\n[{accent}]{sep}[/]")
-        console.print(f"[bold {accent}]●[/] [bold {text_color}]{_esc(text)}[/]\n")
+        console.print(f"[bold {accent}]●[/] [bold {text_color}]{_esc(text)}[/]")
+        _pt_print(_PT_ANSI(""))  # blank line
 
         # ── Agent response header ──────────────────────────────────────
         label_str = f" {response_label} "
         side = max(0, (min(cols - 1, 78) - len(label_str))) // 2
         console.print(
-            f"[{border}]{'─' * side}[/][bold {title_color}]{label_str}[/][{border}]{'─' * side}[/]\n"
+            f"[{border}]{'─' * side}[/][bold {title_color}]{label_str}[/][{border}]{'─' * side}[/]"
         )
+        _pt_print(_PT_ANSI(""))  # blank line
 
         try:
             for chunk in self._provider.stream_chat(text):
@@ -645,7 +679,7 @@ class AgentTUI:
                     break
 
                 if chunk.type == "text":
-                    print(chunk.content, end="", flush=True)
+                    _pt_print(_PT_ANSI(chunk.content), end="")
 
                 elif chunk.type == "reasoning":
                     console.print(f"[{dim_color} italic]  ⟨ {_esc(chunk.content.strip())} ⟩[/]")
@@ -677,7 +711,7 @@ class AgentTUI:
                     console.print(f"[{error_color} bold]{_esc(chunk.content)}[/]")
 
                 elif chunk.type == "done":
-                    print()
+                    _pt_print(_PT_ANSI(""))
                     break
 
                 app.invalidate()
