@@ -29,16 +29,62 @@ class AgentTUI:
     skin:
         Name of a built-in skin or user skin from ~/.agent-tui/skins/.
         Defaults to "default".
+    slash_commands:
+        Optional list of slash commands for autocompletion.
+        If not provided, will try to get from provider.get_slash_commands().
     """
 
-    def __init__(self, provider: AgentProvider, skin: str = "default") -> None:
+    def __init__(
+        self,
+        provider: AgentProvider,
+        skin: str = "default",
+        slash_commands: list[tuple[str, str]] | None = None,
+    ) -> None:
         self._provider = provider
         self._skin_name = skin
+        self._slash_commands = slash_commands
         self._state = TUIState()
         self._app = None
         self._last_invalidate: float = 0.0
         self._approval_selected: int = 0
         self._clarify_selected: int = 0
+
+    def _build_slash_completer(self):
+        """Build a WordCompleter for slash commands from provider or init param."""
+        from prompt_toolkit.completion import WordCompleter
+
+        commands: list[tuple[str, str]] = []
+
+        # Priority 1: explicit slash_commands passed to __init__
+        if self._slash_commands is not None:
+            commands = self._slash_commands
+        # Priority 2: try to get from provider
+        elif hasattr(self._provider, "get_slash_commands"):
+            try:
+                from agent_tui.protocols import SlashCommand
+
+                provider_cmds = self._provider.get_slash_commands()
+                if provider_cmds:
+                    commands = [
+                        (cmd.name, cmd.description)
+                        for cmd in provider_cmds
+                        if isinstance(cmd, SlashCommand)
+                    ]
+            except Exception:
+                pass  # Provider doesn't implement get_slash_commands or failed
+
+        if not commands:
+            return None
+
+        words = [cmd[0] for cmd in commands]
+        meta_dict = {cmd[0]: cmd[1] for cmd in commands if cmd[1]}
+
+        return WordCompleter(
+            words,
+            pattern=r'^/',  # Only trigger on slash at start
+            sentence=True,
+            meta_dict=meta_dict,
+        )
 
     # ------------------------------------------------------------------
     # ModalHandler implementation
@@ -206,6 +252,9 @@ class AgentTUI:
                 return [("class:prompt-working", f"{frame} ")]
             return [("class:prompt", prompt_symbol)]
 
+        # ── Slash command completer ────────────────────────────────────
+        slash_completer = self._build_slash_completer()
+
         # ── Input area ─────────────────────────────────────────────────
         input_area = TextArea(
             height=Dimension(min=1, max=8, preferred=1),
@@ -213,6 +262,8 @@ class AgentTUI:
             style="class:input-area",
             multiline=True,
             wrap_lines=True,
+            completer=slash_completer,
+            complete_while_typing=True,
         )
 
         # Password masking for sudo / secret modals
@@ -715,8 +766,10 @@ class AgentTUI:
                     args_str = str(chunk.tool_input) if chunk.tool_input else ""
                     if len(args_str) > 100:
                         args_str = args_str[:97] + "…"
+                    # Use a visible prefix that works across terminals
+                    prefix_char = tool_prefix if tool_prefix and tool_prefix.strip() else "┊"
                     console.print(
-                        f"[{dim_color}]{tool_prefix}[/] [{accent}]{emoji} {_esc(chunk.tool_name)}[/]"
+                        f"[{accent}]▶ {emoji} {_esc(chunk.tool_name)}[/]"
                         + (f"  [{dim_color}]{_esc(args_str)}[/]" if args_str else "")
                     )
 
@@ -725,9 +778,9 @@ class AgentTUI:
                     lines = result_str.splitlines()
                     shown = lines[:10]
                     for line in shown:
-                        console.print(f"  [{dim_color}]{_esc(line)}[/]")
+                        console.print(f"  [{dim_color}]┊ {_esc(line)}[/]")
                     if len(lines) > 10:
-                        console.print(f"  [{dim_color}]… ({len(lines) - 10} more lines)[/]")
+                        console.print(f"  [{dim_color}]┊ … ({len(lines) - 10} more lines)[/]")
 
                 elif chunk.type == "tool_end":
                     console.print()

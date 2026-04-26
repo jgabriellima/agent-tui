@@ -51,6 +51,13 @@ class ModalHandler(Protocol):
     def request_modal(self, req: ModalRequest) -> ModalResponse: ...
 
 
+@dataclass
+class SlashCommand:
+    """A slash command exposed by the provider for TUI autocompletion."""
+    name: str
+    description: str = ""
+
+
 @runtime_checkable
 class AgentProvider(Protocol):
     """Implemented by the consuming project (e.g. HermesProvider)."""

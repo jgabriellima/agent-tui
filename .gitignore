@@ -1,0 +1,128 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Distribution / packaging
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+pip-wheel-metadata/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# PyInstaller
+#  Usually these files are written by a python script from a template
+#  before PyInstaller builds the exe, so as to inject date/other infos into it.
+*.manifest
+*.spec
+
+# Installer logs
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Unit test / coverage reports
+htmlcov/
+.tox/
+.nox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+.hypothesis/
+.pytest_cache/
+
+# Pyre type checker
+.pyre/
+
+# C extensions
+*.so
+
+# Virtual environments
+.env/
+.venv/
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+.uv/
+.python-version
+
+# VS Code settings
+.vscode/
+
+# macOS specific
+.DS_Store
+
+# pyright
+pyrightconfig.json
+
+# mypy
+.mypy_cache/
+
+# profiling
+.prof
+
+# local
+local/
+*.local
+
+# User-specific files
+*.swp
+*.swo
+
+# Logs
+*.log
+
+# test / temp data
+*.tmp
+.tmp/
+tmp/
+.temp/
+temp/
+*.bak
+
+# Serverless apps
+.serverless/
+
+# dotenv
+.env.*
+!.env.example
+
+# Editor configs
+.idea/
+*.iml
+
+# Ignore core dumps
+core
+
+# Node junk (just in case)
+node_modules/
+
+# Release notes (auto-generated, but keep README.md)
+releases/*.md
+!releases/README.md
+
+# Private directory for local/non-versioned content
+private/*
+!private/README.md
+!private/.gitkeep
+
+.env
+.cursor/

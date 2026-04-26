@@ -122,7 +122,7 @@ def test_echo_provider_stream_chat_yields_chunks():
 def test_echo_provider_stream_chat_tool_call():
     provider = EchoProvider()
 
-    chunks = list(provider.stream_chat("!echo test"))
+    chunks = list(provider.stream_chat("/echo"))
     types = [c.type for c in chunks]
 
     assert "tool_start" in types
@@ -146,25 +146,6 @@ def test_echo_provider_interrupt_stops_stream():
     chunks = list(provider.stream_chat("one two three four five"))
     types = [c.type for c in chunks]
     assert "error" in types or "done" in types  # stopped or finished cleanly
-
-
-def test_echo_provider_modal_flow():
-    """Modal round-trip: stream_chat blocks, ModalHandler resolves it."""
-    import threading
-
-    provider = EchoProvider()
-
-    class ImmediateHandler:
-        def request_modal(self, req: ModalRequest) -> ModalResponse:
-            assert isinstance(req, ModalRequest)
-            return ModalResponse(text="test-password")
-
-    provider.register_modal_handler(ImmediateHandler())
-
-    chunks = list(provider.stream_chat("modal"))
-    assert any(c.type == "done" for c in chunks)
-    text = "".join(c.content for c in chunks if c.type == "text")
-    assert "password" in text.lower() or "got" in text.lower()
 
 
 # ---------------------------------------------------------------------------

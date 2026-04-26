@@ -13,6 +13,7 @@ from agent_tui.protocols import (
     ModalHandler,
     ModalRequest,
     ModalResponse,
+    SlashCommand,
     StreamChunk,
 )
 from agent_tui.skins.engine import SkinConfig, load_skin, list_skins
@@ -29,6 +30,7 @@ __all__ = [
     "AgentInfo",
     "ModalRequest",
     "ModalResponse",
+    "SlashCommand",
     # Skins
     "SkinConfig",
     "load_skin",
